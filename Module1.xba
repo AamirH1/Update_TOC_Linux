@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE script:module PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "module.dtd">
+<script:module xmlns:script="http://openoffice.org/2000/script" script:name="Module1" script:language="StarBasic">
+REM  *****  BASIC  *****
+
+Sub UpdateTocAndSave(sFilePath As String)
+    On Error GoTo ErrorHandler
+    Dim oDoc As Object
+    Dim oDesk As Object
+    Dim sFileUrl As String
+    Dim oDocProperties(0) as new com.sun.star.beans.PropertyValue
+
+    ' The command line passes a system file path. Convert it to the URL format LibreOffice needs.
+    sFileUrl = ConvertToURL(sFilePath)
+
+    ' Prepare properties to load the document hidden, without a GUI
+    oDocProperties(0).Name = "Hidden"
+    oDocProperties(0).Value = True
+
+    oDesk = createUnoService("com.sun.star.frame.Desktop")
+    oDoc = oDesk.loadComponentFromURL(sFileUrl, "_blank", 0, oDocProperties)
+
+    If oDoc Is Nothing Then
+        ' Handle case where document could not be opened
+        Exit Sub
+    End If
+
+    ' First, update general text fields as the TOC might depend on them.
+    oDoc.getTextFields().update()
+
+    ' Then, refresh all indexes, which is the most reliable way to update the TOC.
+    ' This is called directly; the error handler will catch issues if the
+    ' document type does not support indexes.
+    oDoc.getDocumentIndexes().refresh()
+
+    ' Save the document only if it has been modified
+    If oDoc.isModified() Then
+        oDoc.store()
+    End If
+
+    oDoc.close(true) ' Close the document
+    oDoc.dispose()   ' Explicitly dispose of the object to free resources
+    Exit Sub
+
+ErrorHandler:
+    ' If a document was opened, try to close it to avoid leaving processes hanging.
+    If Not (oDoc Is Nothing) Then
+        oDoc.close(true)
+        oDoc.dispose()
+    End If
+End Sub
+</script:module>
